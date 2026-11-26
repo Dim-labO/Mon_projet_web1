@@ -4,7 +4,12 @@ const betterSqlite = require("better-sqlite3")
 //Création d'une constante pour la base de données
 const db = new betterSqlite("investetvous.db")
 
-//Création d'une nouvelle table 
+//Création d'une fonciton pour fermer une connexion admin
+function closeDatabase() {
+    db.close();
+}
+
+//Création d'une nouvelle table contacts 
 db.exec(`
     CREATE TABLE IF NOT EXISTS contacts (
         -- Chaque contact aura son propre numéro entier qui sera unique, attribué automatique
@@ -27,6 +32,21 @@ db.exec(`
 
         -- Date et heure de création générées automatiquement
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+    );
+`);
+
+//Création d'une nouvelle table administrateurs
+db.exec(`
+    CREATE TABLE IF NOT EXISTS administrateurs (
+        -- Chaque administrateur aura son propre numéro entier qui sera unique
+        -- Les données administrateurs seront conservées dans la même base que les contacts
+
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        identifiant TEXT NOT NULL UNIQUE,
+
+        mot_de_passe TEXT NOT NULL
 
     );
 `);
@@ -54,10 +74,62 @@ const insertContact = db.prepare(`
     )
 `);
 
+// Création d'une requête préparée permettant de récupérer tous les contacts, triés du plus récent au plus ancien
+const recupContact = db.prepare(`
+    
+    SELECT * FROM contacts
+    ORDER BY created_at DESC
+
+`);
+
+// Création d'une requête préparée permettant de rechercher un contact par son id.
+const recupContactParId = db.prepare(`
+    
+    SELECT * FROM contacts
+    WHERE id = @id
+
+`);
+
+// Création d'une requête préparée permettant de modifier le statut du contact et en le selectionnant grâce à son id.
+const modifStatutContact = db.prepare(`
+    
+    UPDATE contacts
+    SET statut = @statut
+    WHERE id = @id
+
+`);
+
+// Récupérer les informations des colonnes
+const colonnes = db.prepare("PRAGMA table_info(contacts)").all();
+
+// Vérifier si la colonne "statut" existe déjà
+const colonneExiste = colonnes.some(colonne => colonne.name === "statut");
+
+// Si elle n'existe pas, on l'ajoute
+if (!colonneExiste) {
+  db.exec("ALTER TABLE contacts ADD COLUMN statut TEXT NOT NULL DEFAULT 'nouvelle';");
+  console.log("Colonne 'statut' ajoutée avec succès !");
+} else {
+  console.log("La colonne 'statut' existe déjà.");
+}
+
+//Préparer une requête d'insertion dans la bdd pour créer un compte admin
+const insertAdministrateur = db.prepare(`
+    
+    -- Insérer un indentifiant et un mot de passe 
+    INSERT INTO administrateurs (identifiant, mot_de_passe)
+    VALUES (@identifiant, @mot_de_passe)
+`);
+
 //Permet à un autre fichier JavaScript d'importer la connexion avec require()
 module.exports = {
     db,
-    insertContact
+    insertContact,
+    recupContact,
+    recupContactParId,
+    modifStatutContact, 
+    insertAdministrateur, 
+    closeDatabase
 };
 
 /*Première insertion 

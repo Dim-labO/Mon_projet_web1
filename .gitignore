@@ -1,0 +1,16 @@
+# Variables d'environnement
+.env
+**/.env
+
+# Dépendances Node.js
+node_modules/
+**/node_modules/
+
+# Bases de données SQLite
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Fichiers temporaires Excel
+~$*.xlsx

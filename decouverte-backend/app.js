@@ -8,7 +8,7 @@ const app = express();
 const cors = require("cors");
 
 //On va pouvoir récupérer directement les propriétés de l'objet grâce à cette constante (destructuration)
-const { db, insertContact } = require("./database");
+const { db, insertContact, recupContact, recupContactParId, modifStatutContact, insertAdministrateur } = require("./database");
 
 //Ajouter un middleware pour lire les données envoyées par les utilisateurs via le formulaire en JSON (transforme les données en objet JS)
 app.use(express.json());
@@ -129,6 +129,102 @@ app.post("/contact", function(req, res) {
     }
 });
 
+//Création d'une route pour lire toutes les demandes de contact contenues dans la bdd
+app.get("/admin/contact", function(req, res) {
+
+    try {
+        const listeContact = recupContact.all();
+
+        res.json(listeContact);
+    }
+
+        catch (error) {
+
+        // Gestion des erreurs en cas de problème avec la base de données
+        console.error('Erreur lors de la récupération des contacts :', error);
+        res.status(500).json({ error: 'Erreur interne du serveur' });
+    }
+});
+
+//Création d'une route pour récupérer un contact précis dans la bdd
+app.get("/admin/contact/:id", function(req, res) {
+
+    try {
+        // Récupérer l'identifiant depuis l'URL.
+        const id = req.params.id;
+
+        // Interroger SQLite avec cet identifiant (requête paramétrée contre les injections SQL).
+        const uniqueContact = recupContactParId.get({
+            id
+        }); 
+        // Vérifier si le contact existe.
+        if (!uniqueContact) {
+            // Renvoyer une erreur 404 s'il n'existe pas
+            return res.status(404).json({ message: "Cet id n'existe pas" });
+        }
+         // Sinon, renvoyer le contact en JSON.
+        res.json(uniqueContact);
+    }
+
+    catch (erreur) {
+        // Gestion d'une éventuelle erreur serveur ou base de données
+        return res.status(500).json({ error: "Erreur interne du serveur" });
+    }
+
+});
+
+app.patch("/admin/contact/:id", function(req, res) {
+
+    try {
+        // Récupérer les données
+        const id = req.params.id;
+        const donnees = req.body;
+
+        // Définir les statuts autorisés
+        const statutsAutorises = ["nouvelle", "en cours", "traitée"];
+
+        // Vérifier la validité du statut
+        if (
+            typeof donnees.statut !== "string" ||
+            !statutsAutorises.includes(donnees.statut.trim())
+        ) 
+        {
+            return res.status(400).json({
+                message: "Statut invalide"
+            });
+        }
+
+        // Vérifier que le contact existe
+        const uniqueContact = recupContactParId.get({ id });
+
+        if (!uniqueContact) {
+            return res.status(404).json({
+                message: "Cet id n'existe pas"
+            });
+        }
+
+        // Modifier le statut dans SQLite
+        const modifContact = modifStatutContact.run({
+            id,
+            statut: donnees.statut.trim()
+        });
+
+        // Confirmer la modification
+        res.status(200).json({
+            message: "Modification du contact enregistrée",
+            id: Number(id),
+            statut: donnees.statut.trim()
+        });
+
+    } catch (erreur) {
+        console.error("Erreur lors de la modification :", erreur);
+
+        return res.status(500).json({
+            error: "Erreur interne du serveur"
+        });
+    }
+});
+
 //Création d'une route pour les requêtes qui ne correspondent à aucune route
 app.use(function(req, res) {
     res.status(404).send("Route introuvable");
@@ -137,3 +233,18 @@ app.use(function(req, res) {
 //L'application va écouter les requêtes provenant du port 3000
 app.listen(3000);
 
+/*// Vérifier que le mdp rentré par l'admin correspond bien 
+const verifyPassword = async (plainPassword, hashedPassword) => {
+  try {
+    const match = await bcrypt.compare(plainPassword, hashedPassword);
+    if (match) {
+      console.log('✅ Mot de passe valide');
+    } else {
+      console.log('❌ Mot de passe invalide');
+    }
+    return match;
+  } catch (error) {
+    console.error('Erreur lors de la vérification du mot de passe :', error);
+    throw error;
+  }
+}; */
